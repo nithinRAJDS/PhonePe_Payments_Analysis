@@ -11,7 +11,7 @@ from plotly.subplots import make_subplots
 
 
 st.set_page_config(
-    page_title="India Digital Payments | Analytics",
+    page_title="PhonePe Payments | India Analytics",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -27,6 +27,44 @@ FILES = {
     "map_user": "map_user.csv",
     "top_transaction": "top_transaction.csv",
     "top_user": "top_user.csv",
+}
+STATE_CENTROIDS = {
+    "andaman-&-nicobar-islands": (11.7, 92.7),
+    "andhra-pradesh": (16.3, 80.4),
+    "arunachal-pradesh": (28.2, 94.7),
+    "assam": (26.2, 92.9),
+    "bihar": (25.9, 85.2),
+    "chandigarh": (30.7, 76.8),
+    "chhattisgarh": (21.3, 81.9),
+    "dadra-&-nagar-haveli-&-daman-&-diu": (20.2, 73.0),
+    "delhi": (28.6, 77.2),
+    "goa": (15.3, 74.1),
+    "gujarat": (22.4, 71.5),
+    "haryana": (29.2, 76.1),
+    "himachal-pradesh": (31.8, 77.3),
+    "jammu-&-kashmir": (33.8, 75.1),
+    "jharkhand": (23.6, 85.4),
+    "karnataka": (15.3, 75.7),
+    "kerala": (10.5, 76.3),
+    "ladakh": (34.2, 77.6),
+    "lakshadweep": (10.5, 72.6),
+    "madhya-pradesh": (23.5, 78.3),
+    "maharashtra": (19.7, 75.7),
+    "manipur": (24.7, 93.9),
+    "meghalaya": (25.5, 91.3),
+    "mizoram": (23.2, 92.8),
+    "nagaland": (26.1, 94.5),
+    "odisha": (20.9, 84.1),
+    "puducherry": (11.9, 79.8),
+    "punjab": (31.0, 75.3),
+    "rajasthan": (26.8, 73.8),
+    "sikkim": (27.5, 88.5),
+    "tamil-nadu": (11.0, 78.4),
+    "telangana": (17.9, 79.0),
+    "tripura": (23.8, 91.4),
+    "uttar-pradesh": (26.8, 80.9),
+    "uttarakhand": (30.1, 79.0),
+    "west-bengal": (22.8, 87.7),
 }
 REQUIRED_COLUMNS = {
     "aggregated_transaction": ["states", "year", "quarter", "trans_type", "trans_counts", "amount"],
@@ -117,7 +155,7 @@ def set_chart_style(fig: go.Figure, height: int = 350) -> go.Figure:
         template="plotly_white",
         height=height,
         margin=dict(l=12, r=12, t=24, b=12),
-        font=dict(family="Inter, Segoe UI, sans-serif", color="#263247", size=12),
+        font=dict(family="Inter, Segoe UI, sans-serif", color="#35105D", size=12),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
@@ -154,19 +192,23 @@ st.markdown(
     """
     <style>
       .block-container {padding-top: 1.8rem; padding-bottom: 2.8rem; max-width: 1500px;}
-      [data-testid="stSidebar"] {background: #f5f7fb;}
-      .hero {padding: 1.35rem 1.6rem; border-radius: 18px; color: white;
-        background: linear-gradient(115deg, #17243a 0%, #284c75 55%, #4c83a8 100%);
+      [data-testid="stSidebar"] {background: #f5effa; border-right: 1px solid #e5d8f0;}
+      .hero {padding: 1.35rem 1.6rem; border-radius: 18px; color: #ffffff;
+        background: linear-gradient(115deg, #35105d 0%, #5f259f 58%, #7841b2 100%);
         margin-bottom: 1.2rem;}
       .hero h1 {font-size: 2rem; margin: 0 0 .35rem 0; color: white;}
-      .hero p {margin: 0; color: #dce8f3; font-size: 1rem;}
-      [data-testid="stMetric"] {background: white; border: 1px solid #e7ebf2;
-        padding: 1rem 1.1rem; border-radius: 14px; box-shadow: 0 2px 12px rgba(28,45,70,.04);}
+      .hero p {margin: 0; color: #f2eafb; font-size: 1rem;}
+      h2, h3, h4 {color: #43166f;}
+      [data-testid="stMetric"] {background: #ffffff; border: 1px solid #e7ddf1;
+        border-top: 3px solid #5f259f; padding: 1rem 1.1rem; border-radius: 14px;
+        box-shadow: 0 2px 12px rgba(53,16,93,.06);}
+      [data-testid="stMetricLabel"] {color: #604979;}
+      [data-testid="stMetricValue"] {color: #5f259f;}
       h4 {margin-bottom: .2rem;}
     </style>
     <div class="hero">
-      <h1>India Digital Payments</h1>
-      <p>Explore transaction activity, user adoption, device mix, and district-level patterns.</p>
+      <h1>PhonePe Payments | India</h1>
+      <p>Transaction activity, user adoption, device mix, and district patterns across the country.</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -186,7 +228,6 @@ with st.sidebar:
 
 time_txn = filtered(data["aggregated_transaction"], year_range, quarters)
 scope_txn = filtered(data["aggregated_transaction"], year_range, quarters, selected_state)
-scope_users = filtered(data["aggregated_user"], year_range, quarters, selected_state)
 scope_map_txn = filtered(data["map_transaction"], year_range, quarters, selected_state)
 scope_map_users = filtered(data["map_user"], year_range, quarters, selected_state)
 scope_top_txn = filtered(data["top_transaction"], year_range, quarters, selected_state)
@@ -226,12 +267,12 @@ if not scope_txn.empty:
     ).sort_values(["year", "quarter"])
     trend["period"] = trend["year"].astype(str) + " Q" + trend["quarter"].astype(str)
     fig1 = px.line(trend, x="period", y="amount", markers=True, labels={"period": "Quarter", "amount": "Transaction value (₹)"})
-    fig1.update_traces(line=dict(color="#1b75bb", width=3), marker=dict(size=7))
+    fig1.update_traces(line=dict(color="#5f259f", width=3), marker=dict(size=7))
     fig1.update_yaxes(tickformat="~s", title="Transaction value (₹)")
     fig1.update_xaxes(title=None)
     render_chart(left, "1. Transaction value by quarter", set_chart_style(fig1))
 
-    fig2 = px.bar(trend, x="period", y="trans_counts", labels={"period": "Quarter", "trans_counts": "Transactions"}, color_discrete_sequence=["#28a28c"])
+    fig2 = px.bar(trend, x="period", y="trans_counts", labels={"period": "Quarter", "trans_counts": "Transactions"}, color_discrete_sequence=["#8b5ab5"])
     fig2.update_yaxes(tickformat="~s", title="Transactions")
     fig2.update_xaxes(title=None)
     render_chart(right, "2. Transaction volume by quarter", set_chart_style(fig2))
@@ -245,7 +286,7 @@ if not scope_txn.empty:
     by_type = scope_txn.groupby("trans_type", as_index=False).agg(
         amount=("amount", "sum"), trans_counts=("trans_counts", "sum")
     ).sort_values("amount", ascending=False)
-    fig3 = px.bar(by_type, x="amount", y="trans_type", orientation="h", labels={"amount": "Transaction value (₹)", "trans_type": "Payment type"}, color_discrete_sequence=["#7866c3"])
+    fig3 = px.bar(by_type, x="amount", y="trans_type", orientation="h", labels={"amount": "Transaction value (₹)", "trans_type": "Payment type"}, color_discrete_sequence=["#5f259f"])
     fig3.update_yaxes(autorange="reversed", title=None)
     fig3.update_xaxes(tickformat="~s", title="Transaction value (₹)")
     render_chart(left, "3. Transaction value by payment type", set_chart_style(fig3))
@@ -261,19 +302,70 @@ else:
     render_chart(left, "3. Transaction value by payment type", None)
     render_chart(right, "4. Average transaction value by type", None)
 
-st.markdown("### Geography and user adoption")
+st.markdown("### State comparison and India map")
 left, right = st.columns(2)
 
 if not time_txn.empty:
-    states_ranked = time_txn.groupby(["state_key", "state_label"], as_index=False).agg(amount=("amount", "sum"))
-    states_ranked = states_ranked.nlargest(10, "amount").sort_values("amount")
-    fig5 = px.bar(states_ranked, x="amount", y="state_label", orientation="h", labels={"amount": "Transaction value (₹)", "state_label": "State / territory"}, color_discrete_sequence=["#3b8d70"])
+    state_map = time_txn.groupby(["state_key", "state_label"], as_index=False).agg(
+        amount=("amount", "sum"), trans_counts=("trans_counts", "sum")
+    )
+    states_ranked = state_map.nlargest(10, "amount").sort_values("amount")
+    fig5 = px.bar(
+        states_ranked,
+        x="amount",
+        y="state_label",
+        orientation="h",
+        labels={"amount": "Transaction value (₹)", "state_label": "State / territory"},
+        color_discrete_sequence=["#5f259f"],
+    )
     fig5.update_xaxes(tickformat="~s", title="Transaction value (₹)")
     fig5.update_yaxes(title=None)
     render_chart(left, "5. Top states by transaction value", set_chart_style(fig5), "No state totals are available for this period.")
+
+    state_map["lat"] = state_map["state_key"].map(lambda key: STATE_CENTROIDS.get(key, (None, None))[0])
+    state_map["lon"] = state_map["state_key"].map(lambda key: STATE_CENTROIDS.get(key, (None, None))[1])
+    state_map = state_map.dropna(subset=["lat", "lon"])
+    fig5 = px.scatter_geo(
+        state_map,
+        lat="lat",
+        lon="lon",
+        size="amount",
+        color="amount",
+        hover_name="state_label",
+        hover_data={"amount": ":,.0f", "trans_counts": ":,", "lat": False, "lon": False},
+        size_max=36,
+        color_continuous_scale=["#e7d9f4", "#b28bd5", "#7b42b4", "#4a187d"],
+        labels={"amount": "Transaction value (₹)", "trans_counts": "Transactions"},
+    )
+    fig5.update_traces(marker=dict(line=dict(color="#ffffff", width=1.2), opacity=0.9))
+    fig5.update_geos(
+        scope="asia",
+        projection_type="mercator",
+        projection_scale=3.6,
+        center={"lat": 22.5, "lon": 82.0},
+        lonaxis_range=[67, 99],
+        lataxis_range=[5, 38],
+        showland=True,
+        landcolor="#f4eff8",
+        showocean=True,
+        oceancolor="#ffffff",
+        showcountries=True,
+        countrycolor="#b7a4c6",
+        showsubunits=True,
+        subunitcolor="#d8cce2",
+        showcoastlines=True,
+        coastlinecolor="#baa8c9",
+        showframe=False,
+        bgcolor="rgba(0,0,0,0)",
+    )
+    fig5.update_layout(coloraxis_colorbar=dict(title="Value (₹)", tickformat="~s"))
+    render_chart(right, "6. India transaction map", set_chart_style(fig5, height=420), "No state totals are available for this period.")
 else:
     render_chart(left, "5. Top states by transaction value", None)
+    render_chart(right, "6. India transaction map", None)
+st.caption("Map bubbles sit near state and union territory centres; size and shade show transaction value. Hover for state totals.")
 
+st.markdown("### District-level transaction and user relationship")
 if latest_period and not scope_map_txn.empty:
     tx_by_district = scope_map_txn.groupby(["state_key", "state_label", "district_key", "district_label"], as_index=False).agg(
         amount=("amount", "sum"), trans_counts=("trans_counts", "sum")
@@ -288,7 +380,7 @@ if latest_period and not scope_map_txn.empty:
     district_join["location"] = district_join["state_label"] + " · " + district_join["district_label"]
     district_join = district_join.nlargest(40, "amount")
     if not district_join.empty:
-        fig6 = px.scatter(
+        fig7 = px.scatter(
             district_join,
             x="registered_user_counts",
             y="amount",
@@ -299,16 +391,15 @@ if latest_period and not scope_map_txn.empty:
             size_max=28,
             labels={"registered_user_counts": f"Registered users ({latest_label})", "amount": "Transaction value (₹)", "state_label": "State"},
         )
-        fig6.update_xaxes(type="log", tickformat="~s", title=f"Registered users ({latest_label})")
-        fig6.update_yaxes(type="log", tickformat="~s", title="Transaction value across selected period (₹)")
-        render_chart(right, "6. District activity and user adoption", set_chart_style(fig6), "No district records match the filters.")
+        fig7.update_xaxes(type="log", tickformat="~s", title=f"Registered users ({latest_label})")
+        fig7.update_yaxes(type="log", tickformat="~s", title="Transaction value across selected period (₹)")
+        render_chart(st.container(), "7. District activity and user adoption", set_chart_style(fig7), "No district records match the filters.")
     else:
-        render_chart(right, "6. District activity and user adoption", None)
+        render_chart(st.container(), "7. District activity and user adoption", None)
 else:
-    render_chart(right, "6. District activity and user adoption", None, "No district records match the filters.")
+    render_chart(st.container(), "7. District activity and user adoption", None, "No district records match the filters.")
 
-st.markdown("### Top locations and device mix")
-left, right = st.columns(2)
+st.markdown("### Top locations and nationwide device usage")
 
 if latest_period and not scope_top_txn.empty:
     top_txn_period = scope_top_txn.groupby(["state_key", "state_label", "district_key", "district_label"], as_index=False).agg(
@@ -325,30 +416,53 @@ if latest_period and not scope_top_txn.empty:
     if not top_join.empty:
         fig7 = make_subplots(specs=[[{"secondary_y": True}]])
         fig7.add_trace(go.Bar(x=top_join["location"], y=top_join["amount"], name="Transaction amount"), secondary_y=False)
-        fig7.add_trace(go.Scatter(x=top_join["location"], y=top_join["registered_user_counts"], name="Registered users", mode="lines+markers", line=dict(color="#e18a35", width=3)), secondary_y=True)
+        fig7.add_trace(go.Scatter(x=top_join["location"], y=top_join["registered_user_counts"], name="Registered users", mode="lines+markers", line=dict(color="#d18a24", width=3)), secondary_y=True)
         fig7.update_xaxes(title=None, tickangle=-35)
         fig7.update_yaxes(title_text="Transaction amount (₹)", tickformat="~s", secondary_y=False)
         fig7.update_yaxes(title_text=f"Registered users ({latest_label})", tickformat="~s", secondary_y=True)
-        render_chart(left, "7. Top locations: transactions and users", set_chart_style(fig7, height=410), "No matching top-location pairs are available.")
+        render_chart(st.container(), "8. Top locations: transactions and users", set_chart_style(fig7, height=410), "No matching top-location pairs are available.")
     else:
-        render_chart(left, "7. Top locations: transactions and users", None, "The top files have no matched locations for this selection.")
+        render_chart(st.container(), "8. Top locations: transactions and users", None, "The top files have no matched locations for this selection.")
 else:
-    render_chart(left, "7. Top locations: transactions and users", None, "No matching top-location pairs are available.")
+    render_chart(st.container(), "8. Top locations: transactions and users", None, "No matching top-location pairs are available.")
 
-if latest_period and not scope_users.empty:
-    brand_latest = scope_users.loc[
-        scope_users["year"].eq(latest_period[0]) & scope_users["quarter"].eq(latest_period[1])
-    ].groupby("brand", as_index=False).agg(user_counts=("user_counts", "sum"))
-    brand_latest = brand_latest.nlargest(10, "user_counts")
-    if not brand_latest.empty:
-        fig8 = px.pie(brand_latest, names="brand", values="user_counts", hole=0.58, labels={"brand": "Device brand", "user_counts": "User count"}, color_discrete_sequence=px.colors.qualitative.Safe)
-        fig8.update_traces(textposition="inside", textinfo="percent+label", hovertemplate="%{label}<br>Users: %{value:,}<br>Share of displayed brands: %{percent}<extra></extra>")
-        fig8.update_layout(showlegend=False)
-        render_chart(right, f"8. Device brand mix ({latest_label})", set_chart_style(fig8, height=410), "No device brand records match these filters.")
-    else:
-        render_chart(right, f"8. Device brand mix ({latest_label})", None, "No device brand records match these filters.")
+country_brand_scope = filtered(data["aggregated_user"], year_range, quarters)
+country_brand_periods = sorted(
+    set(zip(country_brand_scope["year"].astype(int), country_brand_scope["quarter"].astype(int)))
+)
+if country_brand_periods:
+    brand_period = country_brand_periods[-1]
+    brand_label = f"{brand_period[0]} Q{brand_period[1]}"
+    brand_rows = country_brand_scope.loc[
+        country_brand_scope["year"].eq(brand_period[0]) & country_brand_scope["quarter"].eq(brand_period[1])
+    ].copy()
+    share_table = brand_rows.pivot_table(index="state_label", columns="brand", values="percentage", aggfunc="mean")
+    user_table = brand_rows.pivot_table(index="state_label", columns="brand", values="user_counts", aggfunc="sum")
+    state_order = sorted(brand_rows["state_label"].dropna().unique().tolist())
+    brand_order = (
+        brand_rows.groupby("brand")["user_counts"].sum().sort_values(ascending=False).index.tolist()
+    )
+    share_table = share_table.reindex(index=state_order, columns=brand_order).fillna(0)
+    user_table = user_table.reindex(index=state_order, columns=brand_order).fillna(0)
+    fig8 = go.Figure(
+        data=go.Heatmap(
+            z=share_table.to_numpy(),
+            x=share_table.columns.tolist(),
+            y=share_table.index.tolist(),
+            customdata=user_table.to_numpy(),
+            zmin=0,
+            zmax=0.5,
+            colorscale=[[0, "#fbf8fe"], [0.35, "#d9c2eb"], [0.72, "#9a6bc1"], [1, "#4a187d"]],
+            colorbar=dict(title="Brand share", tickformat=".0%"),
+            hovertemplate="%{y}<br>Brand: %{x}<br>Brand share: %{z:.1%}<br>Users: %{customdata:,.0f}<extra></extra>",
+        )
+    )
+    fig8.update_xaxes(side="top", tickangle=-35, title="Device brand")
+    fig8.update_yaxes(autorange="reversed", title="State / union territory")
+    render_chart(st.container(), f"9. Device brand usage by state · {brand_label}", set_chart_style(fig8, height=780))
+    st.caption("This nationwide view uses `aggregated_user.csv` brand counts and shares. Transaction rows do not include a device-brand field, so the source supports state-level brand usage comparison rather than matching a brand to an individual transaction.")
 else:
-    render_chart(right, "8. Device brand mix", None, "No device brand records match these filters.")
+    render_chart(st.container(), "9. Device brand usage by state", None, "No device brand records match these filters.")
 
 with st.expander("How the six CSV files connect", expanded=False):
     st.markdown(
@@ -359,6 +473,7 @@ with st.expander("How the six CSV files connect", expanded=False):
         - **District map files:** `map_transaction` and `map_user` join on `state + year + quarter + district` after removing the optional `district` suffix and normalizing spaces.
         - **Top-location files:** `top_transaction` and `top_user` use that same normalized district key. Their ranked subsets do not contain exactly the same districts, so comparisons use only matched locations.
         - The district activity chart sums transaction measures across the selected period and compares them with registrations in the latest selected quarter.
+        - Device-brand rows share state, year, and quarter with transaction summaries. The supplied files do not link device brands to individual transactions.
         """
     )
     map_matches = data["map_transaction"][JOIN_KEYS].drop_duplicates().merge(

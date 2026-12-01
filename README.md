@@ -1,6 +1,6 @@
-# India Digital Payments Dashboard
+# PhonePe Payments Dashboard · India
 
-A Streamlit dashboard for the six supplied transaction and user CSVs. It includes interactive geography, year, and quarter filters and eight charts.
+A Streamlit dashboard for the six supplied transaction and user CSVs. It uses a PhonePe-inspired purple and white theme with high-contrast text, interactive geography/year/quarter filters, and nine visualizations (the original eight chart views plus an India map).
 
 ## Project files
 
@@ -30,11 +30,12 @@ Keep the `data/` directory with the app when you push the project. The app loads
 3. Transaction value by payment type
 4. Average transaction value by type
 5. Top states by transaction value
-6. District transaction activity compared with registered users
-7. Top locations: transaction amount and registered users
-8. Device brand mix
+6. India state transaction map, with bubble size and color showing transaction value
+7. District transaction activity compared with registered users
+8. Top locations: transaction amount and registered users
+9. Device brand usage by state across India
 
-The charts use the selected year range and quarters. Geography filters apply to the state and district charts; the state leaderboard always compares all states for the selected time period. User counts in district comparisons represent the latest selected quarter, while transaction totals cover the selected period.
+The charts use the selected year range and quarters. Geography filters apply to transaction and district views. The India map and brand-by-state chart always show all states and union territories for the selected time period. Map bubbles are placed near state and union territory centres. User counts in district comparisons represent the latest selected quarter, while transaction totals cover the selected period. The brand chart uses the source's user counts and shares by device brand; the transaction CSVs do not include a handset brand field, so the data cannot attribute an individual payment to a brand.
 
 ## How the CSVs are related
 
