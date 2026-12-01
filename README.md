@@ -1,6 +1,6 @@
 # PhonePe Payments Dashboard · India
 
-A Streamlit dashboard for the six supplied transaction and user CSVs. It uses a PhonePe-inspired purple and white theme with high-contrast text, interactive geography/year/quarter filters, and nine visualizations (the original eight chart views plus an India map).
+A Streamlit dashboard for the six supplied transaction and user CSVs. It uses a PhonePe-inspired purple accent on a black background, with high-contrast light text, interactive geography/year/quarter filters, eight dashboard charts, and a separate full-size India map page.
 
 ## Project files
 
@@ -12,6 +12,8 @@ india_payments_dashboard/
 ├── .gitignore
 ├── .streamlit/
 │   └── config.toml
+├── pages/
+│   └── 2_India_Map.py
 └── data/
     ├── aggregated_transaction.csv
     ├── aggregated_user.csv
@@ -30,12 +32,13 @@ Keep the `data/` directory with the app when you push the project. The app loads
 3. Transaction value by payment type
 4. Average transaction value by type
 5. Top states by transaction value
-6. India state transaction map, with bubble size and color showing transaction value
-7. District transaction activity compared with registered users
-8. Top locations: transaction amount and registered users
-9. Device brand usage by state across India
+6. District transaction activity compared with registered users
+7. Top locations: transaction amount and registered users
+8. Device brand usage by state across India
 
-The charts use the selected year range and quarters. Geography filters apply to transaction and district views. The India map and brand-by-state chart always show all states and union territories for the selected time period. Map bubbles are placed near state and union territory centres. User counts in district comparisons represent the latest selected quarter, while transaction totals cover the selected period. The brand chart uses the source's user counts and shares by device brand; the transaction CSVs do not include a handset brand field, so the data cannot attribute an individual payment to a brand.
+All transaction values are displayed in Indian rupees (₹), with Indian digit grouping and lakh/crore labels on chart axes. The dashboard charts use the selected year range and quarters. Geography filters apply to transaction and district views. The separate India map page shows all states and union territories in a larger view, with state-centre bubbles sized and colored by transaction value or volume. The brand-by-state chart shows all states for the latest quarter in the selected period. District user counts represent the latest selected quarter, while transaction totals cover the selected period. The brand chart uses the source's user counts and shares by device brand; the transaction CSVs do not include a handset brand field, so the data cannot attribute an individual payment to a brand.
+
+Open **India Map** from the sidebar or use the map link on the dashboard. The map page uses the full wide layout and supports scroll zoom.
 
 ## How the CSVs are related
 

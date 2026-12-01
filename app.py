@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import math
 import re
 
 import pandas as pd
@@ -146,23 +147,87 @@ def compact_number(value: float | int) -> str:
     return f"{value:,.0f}"
 
 
-def rupees(value: float | int) -> str:
-    return f"₹{compact_number(value)}"
+def indian_number(value: float | int, decimals: int = 0) -> str:
+    value = float(value or 0)
+    sign = "-" if value < 0 else ""
+    rendered = f"{abs(value):.{decimals}f}"
+    whole, dot, fraction = rendered.partition(".")
+    if len(whole) > 3:
+        groups = [whole[-3:]]
+        prefix = whole[:-3]
+        while prefix:
+            groups.insert(0, prefix[-2:])
+            prefix = prefix[:-2]
+        whole = ",".join(groups)
+    return f"{sign}{whole}{dot}{fraction if dot else ''}"
+
+
+def rupees(value: float | int, decimals: int = 0) -> str:
+    return f"₹{indian_number(value, decimals)}"
+
+
+def inr_axis_label(value: float | int) -> str:
+    value = float(value or 0)
+    magnitude = abs(value)
+    if magnitude >= 1_000_000_000_000:
+        return f"₹{value / 1_000_000_000_000:,.2f} lakh crore"
+    if magnitude >= 10_000_000:
+        return f"₹{value / 10_000_000:,.2f} crore"
+    if magnitude >= 100_000:
+        return f"₹{value / 100_000:,.2f} lakh"
+    return rupees(value)
+
+
+def axis_tick_values(values: pd.Series, logarithmic: bool = False) -> list[float]:
+    numbers = pd.to_numeric(pd.Series(values), errors="coerce").dropna()
+    numbers = numbers[numbers >= 0]
+    if numbers.empty:
+        return [0.0]
+    maximum = float(numbers.max())
+    if maximum <= 0:
+        return [0.0]
+    if logarithmic:
+        positive = numbers[numbers > 0]
+        if positive.empty:
+            return [1.0]
+        low_power = int(math.floor(math.log10(float(positive.min()))))
+        high_power = int(math.ceil(math.log10(maximum)))
+        ticks = [float(10**power) for power in range(low_power, high_power + 1)]
+        if len(ticks) > 6:
+            positions = [round(index * (len(ticks) - 1) / 5) for index in range(6)]
+            ticks = [ticks[index] for index in sorted(set(positions))]
+        return ticks
+    return [maximum * index / 4 for index in range(5)]
+
+
+def set_axis_ticks(fig: go.Figure, axis: str, values: pd.Series, formatter, title: str, logarithmic: bool = False, secondary_y: bool | None = None) -> None:
+    ticks = axis_tick_values(values, logarithmic)
+    labels = [formatter(value) for value in ticks]
+    options = dict(tickmode="array", tickvals=ticks, ticktext=labels, title=title)
+    if logarithmic:
+        options["type"] = "log"
+    if axis == "x":
+        fig.update_xaxes(**options)
+    elif secondary_y is None:
+        options["type"] = "log" if logarithmic else "linear"
+        fig.update_yaxes(**options)
+    else:
+        fig.update_yaxes(**options, secondary_y=secondary_y)
 
 
 def set_chart_style(fig: go.Figure, height: int = 350) -> go.Figure:
     fig.update_layout(
-        template="plotly_white",
+        template="plotly_dark",
         height=height,
         margin=dict(l=12, r=12, t=24, b=12),
-        font=dict(family="Inter, Segoe UI, sans-serif", color="#35105D", size=12),
+        font=dict(family="Inter, Segoe UI, sans-serif", color="#F4EEF9", size=12),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-        hoverlabel=dict(bgcolor="#17243a", font_color="white"),
+        hoverlabel=dict(bgcolor="#2d1c3d", font_color="#ffffff"),
     )
     fig.update_xaxes(showgrid=False, zeroline=False)
-    fig.update_yaxes(showgrid=True, gridcolor="#e9edf3", zeroline=False)
+    fig.update_yaxes(showgrid=True, gridcolor="#342a3d", zeroline=False)
     return fig
 
 
@@ -192,18 +257,20 @@ st.markdown(
     """
     <style>
       .block-container {padding-top: 1.8rem; padding-bottom: 2.8rem; max-width: 1500px;}
-      [data-testid="stSidebar"] {background: #f5effa; border-right: 1px solid #e5d8f0;}
+      [data-testid="stAppViewContainer"] {background: #0b0910;}
+      [data-testid="stSidebar"] {background: #15111b; border-right: 1px solid #30243a;}
       .hero {padding: 1.35rem 1.6rem; border-radius: 18px; color: #ffffff;
-        background: linear-gradient(115deg, #35105d 0%, #5f259f 58%, #7841b2 100%);
+        background: linear-gradient(115deg, #2e1244 0%, #5f259f 58%, #7841b2 100%);
         margin-bottom: 1.2rem;}
       .hero h1 {font-size: 2rem; margin: 0 0 .35rem 0; color: white;}
       .hero p {margin: 0; color: #f2eafb; font-size: 1rem;}
-      h2, h3, h4 {color: #43166f;}
-      [data-testid="stMetric"] {background: #ffffff; border: 1px solid #e7ddf1;
-        border-top: 3px solid #5f259f; padding: 1rem 1.1rem; border-radius: 14px;
-        box-shadow: 0 2px 12px rgba(53,16,93,.06);}
-      [data-testid="stMetricLabel"] {color: #604979;}
-      [data-testid="stMetricValue"] {color: #5f259f;}
+      h1, h2, h3, h4, p, label {color: #f4eef9;}
+      [data-testid="stMetric"] {background: #17131d; border: 1px solid #352840;
+        border-top: 3px solid #a875d3; padding: 1rem 1.1rem; border-radius: 14px;
+        box-shadow: 0 2px 12px rgba(0,0,0,.24);}
+      [data-testid="stMetricLabel"] {color: #d9cce5;}
+      [data-testid="stMetricValue"] {color: #e3c8ff;}
+      [data-testid="stMarkdownContainer"] {color: #f4eef9;}
       h4 {margin-bottom: .2rem;}
     </style>
     <div class="hero">
@@ -213,6 +280,7 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+st.page_link("pages/2_India_Map.py", label="Open the large India transaction map", icon="🗺️")
 
 with st.sidebar:
     st.markdown("## Dashboard filters")
@@ -268,7 +336,8 @@ if not scope_txn.empty:
     trend["period"] = trend["year"].astype(str) + " Q" + trend["quarter"].astype(str)
     fig1 = px.line(trend, x="period", y="amount", markers=True, labels={"period": "Quarter", "amount": "Transaction value (₹)"})
     fig1.update_traces(line=dict(color="#5f259f", width=3), marker=dict(size=7))
-    fig1.update_yaxes(tickformat="~s", title="Transaction value (₹)")
+    set_axis_ticks(fig1, "y", trend["amount"], inr_axis_label, "Transaction value (₹)")
+    fig1.update_traces(customdata=trend["amount"].map(rupees), hovertemplate="%{x}<br>Transaction value: %{customdata}<extra></extra>")
     fig1.update_xaxes(title=None)
     render_chart(left, "1. Transaction value by quarter", set_chart_style(fig1))
 
@@ -288,7 +357,8 @@ if not scope_txn.empty:
     ).sort_values("amount", ascending=False)
     fig3 = px.bar(by_type, x="amount", y="trans_type", orientation="h", labels={"amount": "Transaction value (₹)", "trans_type": "Payment type"}, color_discrete_sequence=["#5f259f"])
     fig3.update_yaxes(autorange="reversed", title=None)
-    fig3.update_xaxes(tickformat="~s", title="Transaction value (₹)")
+    set_axis_ticks(fig3, "x", by_type["amount"], inr_axis_label, "Transaction value (₹)")
+    fig3.update_traces(customdata=by_type["amount"].map(rupees), hovertemplate="%{y}<br>Transaction value: %{customdata}<extra></extra>")
     render_chart(left, "3. Transaction value by payment type", set_chart_style(fig3))
 
     safe_counts = by_type["trans_counts"].where(by_type["trans_counts"] != 0)
@@ -296,20 +366,19 @@ if not scope_txn.empty:
     by_type = by_type.sort_values("average_ticket", ascending=False)
     fig4 = px.bar(by_type, x="average_ticket", y="trans_type", orientation="h", labels={"average_ticket": "Average amount per transaction (₹)", "trans_type": "Payment type"}, color_discrete_sequence=["#e79a3b"])
     fig4.update_yaxes(autorange="reversed", title=None)
-    fig4.update_xaxes(tickformat="~s", title="Average amount per transaction (₹)")
+    set_axis_ticks(fig4, "x", by_type["average_ticket"], inr_axis_label, "Average amount per transaction (₹)")
+    fig4.update_traces(customdata=by_type["average_ticket"].map(lambda value: rupees(value, 2)), hovertemplate="%{y}<br>Average transaction: %{customdata}<extra></extra>")
     render_chart(right, "4. Average transaction value by type", set_chart_style(fig4))
 else:
     render_chart(left, "3. Transaction value by payment type", None)
     render_chart(right, "4. Average transaction value by type", None)
 
-st.markdown("### State comparison and India map")
-left, right = st.columns(2)
-
+st.markdown("### State comparison")
 if not time_txn.empty:
-    state_map = time_txn.groupby(["state_key", "state_label"], as_index=False).agg(
+    state_totals = time_txn.groupby(["state_key", "state_label"], as_index=False).agg(
         amount=("amount", "sum"), trans_counts=("trans_counts", "sum")
     )
-    states_ranked = state_map.nlargest(10, "amount").sort_values("amount")
+    states_ranked = state_totals.nlargest(10, "amount").sort_values("amount")
     fig5 = px.bar(
         states_ranked,
         x="amount",
@@ -318,52 +387,12 @@ if not time_txn.empty:
         labels={"amount": "Transaction value (₹)", "state_label": "State / territory"},
         color_discrete_sequence=["#5f259f"],
     )
-    fig5.update_xaxes(tickformat="~s", title="Transaction value (₹)")
+    set_axis_ticks(fig5, "x", states_ranked["amount"], inr_axis_label, "Transaction value (₹)")
     fig5.update_yaxes(title=None)
-    render_chart(left, "5. Top states by transaction value", set_chart_style(fig5), "No state totals are available for this period.")
-
-    state_map["lat"] = state_map["state_key"].map(lambda key: STATE_CENTROIDS.get(key, (None, None))[0])
-    state_map["lon"] = state_map["state_key"].map(lambda key: STATE_CENTROIDS.get(key, (None, None))[1])
-    state_map = state_map.dropna(subset=["lat", "lon"])
-    fig5 = px.scatter_geo(
-        state_map,
-        lat="lat",
-        lon="lon",
-        size="amount",
-        color="amount",
-        hover_name="state_label",
-        hover_data={"amount": ":,.0f", "trans_counts": ":,", "lat": False, "lon": False},
-        size_max=36,
-        color_continuous_scale=["#e7d9f4", "#b28bd5", "#7b42b4", "#4a187d"],
-        labels={"amount": "Transaction value (₹)", "trans_counts": "Transactions"},
-    )
-    fig5.update_traces(marker=dict(line=dict(color="#ffffff", width=1.2), opacity=0.9))
-    fig5.update_geos(
-        scope="asia",
-        projection_type="mercator",
-        projection_scale=3.6,
-        center={"lat": 22.5, "lon": 82.0},
-        lonaxis_range=[67, 99],
-        lataxis_range=[5, 38],
-        showland=True,
-        landcolor="#f4eff8",
-        showocean=True,
-        oceancolor="#ffffff",
-        showcountries=True,
-        countrycolor="#b7a4c6",
-        showsubunits=True,
-        subunitcolor="#d8cce2",
-        showcoastlines=True,
-        coastlinecolor="#baa8c9",
-        showframe=False,
-        bgcolor="rgba(0,0,0,0)",
-    )
-    fig5.update_layout(coloraxis_colorbar=dict(title="Value (₹)", tickformat="~s"))
-    render_chart(right, "6. India transaction map", set_chart_style(fig5, height=420), "No state totals are available for this period.")
+    fig5.update_traces(customdata=states_ranked["amount"].map(rupees), hovertemplate="%{y}<br>Transaction value: %{customdata}<extra></extra>")
+    render_chart(st.container(), "5. Top states by transaction value", set_chart_style(fig5), "No state totals are available for this period.")
 else:
-    render_chart(left, "5. Top states by transaction value", None)
-    render_chart(right, "6. India transaction map", None)
-st.caption("Map bubbles sit near state and union territory centres; size and shade show transaction value. Hover for state totals.")
+    render_chart(st.container(), "5. Top states by transaction value", None)
 
 st.markdown("### District-level transaction and user relationship")
 if latest_period and not scope_map_txn.empty:
@@ -380,24 +409,28 @@ if latest_period and not scope_map_txn.empty:
     district_join["location"] = district_join["state_label"] + " · " + district_join["district_label"]
     district_join = district_join.nlargest(40, "amount")
     if not district_join.empty:
-        fig7 = px.scatter(
+        district_join["amount_display"] = district_join["amount"].map(rupees)
+        district_join["users_display"] = district_join["registered_user_counts"].map(indian_number)
+        district_join["transactions_display"] = district_join["trans_counts"].map(indian_number)
+        fig6 = px.scatter(
             district_join,
             x="registered_user_counts",
             y="amount",
             size="trans_counts",
             color="state_label" if selected_state is None else None,
             hover_name="location",
-            hover_data={"registered_user_counts": ":,", "amount": ":,.0f", "trans_counts": ":,"},
+            custom_data=["users_display", "amount_display", "transactions_display"],
             size_max=28,
             labels={"registered_user_counts": f"Registered users ({latest_label})", "amount": "Transaction value (₹)", "state_label": "State"},
         )
-        fig7.update_xaxes(type="log", tickformat="~s", title=f"Registered users ({latest_label})")
-        fig7.update_yaxes(type="log", tickformat="~s", title="Transaction value across selected period (₹)")
-        render_chart(st.container(), "7. District activity and user adoption", set_chart_style(fig7), "No district records match the filters.")
+        fig6.update_traces(hovertemplate="<b>%{hovertext}</b><br>Registered users: %{customdata[0]}<br>Transaction value: %{customdata[1]}<br>Transactions: %{customdata[2]}<extra></extra>")
+        set_axis_ticks(fig6, "x", district_join["registered_user_counts"], indian_number, f"Registered users ({latest_label})", logarithmic=True)
+        set_axis_ticks(fig6, "y", district_join["amount"], inr_axis_label, "Transaction value (₹)", logarithmic=True)
+        render_chart(st.container(), "6. District activity and user adoption", set_chart_style(fig6), "No district records match the filters.")
     else:
-        render_chart(st.container(), "7. District activity and user adoption", None)
+        render_chart(st.container(), "6. District activity and user adoption", None)
 else:
-    render_chart(st.container(), "7. District activity and user adoption", None, "No district records match the filters.")
+    render_chart(st.container(), "6. District activity and user adoption", None, "No district records match the filters.")
 
 st.markdown("### Top locations and nationwide device usage")
 
@@ -415,16 +448,30 @@ if latest_period and not scope_top_txn.empty:
     top_join = top_join.nlargest(10, "amount").sort_values("amount", ascending=False)
     if not top_join.empty:
         fig7 = make_subplots(specs=[[{"secondary_y": True}]])
-        fig7.add_trace(go.Bar(x=top_join["location"], y=top_join["amount"], name="Transaction amount"), secondary_y=False)
-        fig7.add_trace(go.Scatter(x=top_join["location"], y=top_join["registered_user_counts"], name="Registered users", mode="lines+markers", line=dict(color="#d18a24", width=3)), secondary_y=True)
+        fig7.add_trace(go.Bar(
+            x=top_join["location"],
+            y=top_join["amount"],
+            customdata=top_join["amount"].map(rupees),
+            name="Transaction amount",
+            hovertemplate="%{x}<br>Transaction amount: %{customdata}<extra></extra>",
+        ), secondary_y=False)
+        fig7.add_trace(go.Scatter(
+            x=top_join["location"],
+            y=top_join["registered_user_counts"],
+            customdata=top_join["registered_user_counts"].map(indian_number),
+            name="Registered users",
+            mode="lines+markers",
+            line=dict(color="#d18a24", width=3),
+            hovertemplate="%{x}<br>Registered users: %{customdata}<extra></extra>",
+        ), secondary_y=True)
         fig7.update_xaxes(title=None, tickangle=-35)
-        fig7.update_yaxes(title_text="Transaction amount (₹)", tickformat="~s", secondary_y=False)
-        fig7.update_yaxes(title_text=f"Registered users ({latest_label})", tickformat="~s", secondary_y=True)
-        render_chart(st.container(), "8. Top locations: transactions and users", set_chart_style(fig7, height=410), "No matching top-location pairs are available.")
+        set_axis_ticks(fig7, "y", top_join["amount"], inr_axis_label, "Transaction amount (₹)", secondary_y=False)
+        set_axis_ticks(fig7, "y", top_join["registered_user_counts"], indian_number, f"Registered users ({latest_label})", secondary_y=True)
+        render_chart(st.container(), "7. Top locations: transactions and users", set_chart_style(fig7, height=410), "No matching top-location pairs are available.")
     else:
-        render_chart(st.container(), "8. Top locations: transactions and users", None, "The top files have no matched locations for this selection.")
+        render_chart(st.container(), "7. Top locations: transactions and users", None, "The top files have no matched locations for this selection.")
 else:
-    render_chart(st.container(), "8. Top locations: transactions and users", None, "No matching top-location pairs are available.")
+    render_chart(st.container(), "7. Top locations: transactions and users", None, "No matching top-location pairs are available.")
 
 country_brand_scope = filtered(data["aggregated_user"], year_range, quarters)
 country_brand_periods = sorted(
@@ -444,25 +491,26 @@ if country_brand_periods:
     )
     share_table = share_table.reindex(index=state_order, columns=brand_order).fillna(0)
     user_table = user_table.reindex(index=state_order, columns=brand_order).fillna(0)
+    user_display_table = user_table.apply(lambda column: column.map(indian_number))
     fig8 = go.Figure(
         data=go.Heatmap(
             z=share_table.to_numpy(),
             x=share_table.columns.tolist(),
             y=share_table.index.tolist(),
-            customdata=user_table.to_numpy(),
+            customdata=user_display_table.to_numpy(),
             zmin=0,
             zmax=0.5,
             colorscale=[[0, "#fbf8fe"], [0.35, "#d9c2eb"], [0.72, "#9a6bc1"], [1, "#4a187d"]],
             colorbar=dict(title="Brand share", tickformat=".0%"),
-            hovertemplate="%{y}<br>Brand: %{x}<br>Brand share: %{z:.1%}<br>Users: %{customdata:,.0f}<extra></extra>",
+            hovertemplate="%{y}<br>Brand: %{x}<br>Brand share: %{z:.1%}<br>Users: %{customdata}<extra></extra>",
         )
     )
     fig8.update_xaxes(side="top", tickangle=-35, title="Device brand")
     fig8.update_yaxes(autorange="reversed", title="State / union territory")
-    render_chart(st.container(), f"9. Device brand usage by state · {brand_label}", set_chart_style(fig8, height=780))
+    render_chart(st.container(), f"8. Device brand usage by state · {brand_label}", set_chart_style(fig8, height=780))
     st.caption("This nationwide view uses `aggregated_user.csv` brand counts and shares. Transaction rows do not include a device-brand field, so the source supports state-level brand usage comparison rather than matching a brand to an individual transaction.")
 else:
-    render_chart(st.container(), "9. Device brand usage by state", None, "No device brand records match these filters.")
+    render_chart(st.container(), "8. Device brand usage by state", None, "No device brand records match these filters.")
 
 with st.expander("How the six CSV files connect", expanded=False):
     st.markdown(
