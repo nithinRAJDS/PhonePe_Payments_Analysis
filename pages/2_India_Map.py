@@ -126,16 +126,22 @@ except (FileNotFoundError, pd.errors.ParserError) as exc:
 
 min_year = int(source["year"].min())
 max_year = int(source["year"].max())
+payment_types = sorted(source["trans_type"].dropna().unique().tolist())
 with st.sidebar:
     st.markdown("## Map filters")
     year_range = st.slider("Year range", min_value=min_year, max_value=max_year, value=(min_year, max_year))
     quarters = st.multiselect("Quarters", [1, 2, 3, 4], default=[1, 2, 3, 4], format_func=lambda value: f"Q{value}")
+    selected_types = st.multiselect("Payment types", payment_types, default=payment_types)
     measure_label = st.radio("Bubble size and color", ["Transaction value", "Transaction volume"])
-    if not quarters:
-        st.info("Choose at least one quarter to show the map.")
+    if not quarters or not selected_types:
+        st.info("Choose at least one quarter and payment type to show the map.")
         st.stop()
 
-period = source.loc[source["year"].between(*year_range) & source["quarter"].isin(quarters)]
+period = source.loc[
+    source["year"].between(*year_range)
+    & source["quarter"].isin(quarters)
+    & source["trans_type"].isin(selected_types)
+]
 state_totals = period.groupby(["state_key", "state_label"], as_index=False).agg(
     amount=("amount", "sum"), trans_counts=("trans_counts", "sum")
 )
@@ -214,3 +220,10 @@ else:
     )
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": True, "scrollZoom": True})
     st.caption("Bubbles are positioned near state and union territory centres. Bubble size and color represent the selected measure; hover over a bubble for rupee value and transaction count.")
+    export = state_totals[["state_label", "amount", "trans_counts"]].sort_values("amount", ascending=False)
+    st.download_button(
+        "Download state totals (CSV)",
+        data=export.to_csv(index=False).encode("utf-8-sig"),
+        file_name="india_state_transaction_totals.csv",
+        mime="text/csv",
+    )

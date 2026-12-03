@@ -250,6 +250,7 @@ all_states = sorted(data["aggregated_transaction"]["state_key"].dropna().unique(
 state_names = {key: state_label(key) for key in all_states}
 state_options = ["All India"] + [state_names[key] for key in all_states]
 label_to_key = {label: key for key, label in state_names.items()}
+transaction_types = sorted(data["aggregated_transaction"]["trans_type"].dropna().unique().tolist())
 min_year = int(min(frame["year"].min() for frame in data.values()))
 max_year = int(max(frame["year"].max() for frame in data.values()))
 
@@ -286,20 +287,46 @@ with st.sidebar:
     st.markdown("## Dashboard filters")
     selected_state_label = st.selectbox("Geography", state_options, index=0)
     selected_state = label_to_key.get(selected_state_label)
+    district_options_frame = data["map_transaction"][["state_key", "state_label", "district_key", "district_label"]].drop_duplicates()
+    if selected_state:
+        district_options_frame = district_options_frame.loc[district_options_frame["state_key"].eq(selected_state)]
+    district_options_frame["district_choice"] = district_options_frame["state_label"] + " · " + district_options_frame["district_label"]
+    district_options_frame = district_options_frame.sort_values("district_choice")
+    district_lookup = dict(zip(district_options_frame["district_choice"], zip(district_options_frame["state_key"], district_options_frame["district_key"])))
+    district_choices = ["All districts"] + district_options_frame["district_choice"].drop_duplicates().tolist()
+    selected_district_label = st.selectbox("District focus (location charts)", district_choices, index=0)
+    selected_district = district_lookup.get(selected_district_label)
     year_range = st.slider("Year range", min_value=min_year, max_value=max_year, value=(min_year, max_year))
     quarters = st.multiselect("Quarters", options=[1, 2, 3, 4], default=[1, 2, 3, 4], format_func=lambda q: f"Q{q}")
-    if not quarters:
-        st.info("Choose at least one quarter to display the charts.")
+    selected_types = st.multiselect("Payment types", options=transaction_types, default=transaction_types)
+    if not quarters or not selected_types:
+        st.info("Choose at least one quarter and payment type to display the charts.")
         st.stop()
     st.markdown("---")
     st.caption("The bundled CSV files are read from the project's `data/` folder.")
 
 time_txn = filtered(data["aggregated_transaction"], year_range, quarters)
 scope_txn = filtered(data["aggregated_transaction"], year_range, quarters, selected_state)
+time_txn = time_txn.loc[time_txn["trans_type"].isin(selected_types)].copy()
+scope_txn = scope_txn.loc[scope_txn["trans_type"].isin(selected_types)].copy()
 scope_map_txn = filtered(data["map_transaction"], year_range, quarters, selected_state)
 scope_map_users = filtered(data["map_user"], year_range, quarters, selected_state)
 scope_top_txn = filtered(data["top_transaction"], year_range, quarters, selected_state)
 scope_top_users = filtered(data["top_user"], year_range, quarters, selected_state)
+if selected_district:
+    district_state_key, district_key = selected_district
+    scope_map_txn = scope_map_txn.loc[
+        scope_map_txn["state_key"].eq(district_state_key) & scope_map_txn["district_key"].eq(district_key)
+    ].copy()
+    scope_map_users = scope_map_users.loc[
+        scope_map_users["state_key"].eq(district_state_key) & scope_map_users["district_key"].eq(district_key)
+    ].copy()
+    scope_top_txn = scope_top_txn.loc[
+        scope_top_txn["state_key"].eq(district_state_key) & scope_top_txn["district_key"].eq(district_key)
+    ].copy()
+    scope_top_users = scope_top_users.loc[
+        scope_top_users["state_key"].eq(district_state_key) & scope_top_users["district_key"].eq(district_key)
+    ].copy()
 
 available_periods = sorted(
     set(zip(scope_map_users["year"].astype(int), scope_map_users["quarter"].astype(int)))
@@ -324,7 +351,16 @@ metric_cols[0].metric("Transactions", compact_number(txn_count))
 metric_cols[1].metric("Transaction value", rupees(txn_amount))
 metric_cols[2].metric("Registered users", compact_number(registered_latest), help=f"District registrations in {latest_label}.")
 metric_cols[3].metric("Average transaction", rupees(avg_ticket))
-st.caption(f"Current view: **{selected_state_label}** · {year_range[0]}–{year_range[1]} · {', '.join(f'Q{q}' for q in quarters)}")
+district_caption = selected_district_label if selected_district else "All districts"
+st.caption(f"Current view: **{selected_state_label}** · {district_caption} · {year_range[0]}–{year_range[1]} · {', '.join(f'Q{q}' for q in quarters)}")
+transaction_export = scope_txn[["states", "year", "quarter", "trans_type", "trans_counts", "amount"]]
+st.download_button(
+    "Download filtered transaction data (CSV)",
+    data=transaction_export.to_csv(index=False).encode("utf-8-sig"),
+    file_name="filtered_transactions.csv",
+    mime="text/csv",
+    help="Exports the aggregated transaction rows selected by the sidebar filters.",
+)
 
 st.markdown("### Transaction trends")
 left, right = st.columns(2)
@@ -427,6 +463,13 @@ if latest_period and not scope_map_txn.empty:
         set_axis_ticks(fig6, "x", district_join["registered_user_counts"], indian_number, f"Registered users ({latest_label})", logarithmic=True)
         set_axis_ticks(fig6, "y", district_join["amount"], inr_axis_label, "Transaction value (₹)", logarithmic=True)
         render_chart(st.container(), "6. District activity and user adoption", set_chart_style(fig6), "No district records match the filters.")
+        district_export = district_join[["state_label", "district_label", "trans_counts", "amount", "registered_user_counts"]]
+        st.download_button(
+            "Download district comparison (CSV)",
+            data=district_export.to_csv(index=False).encode("utf-8-sig"),
+            file_name="district_transaction_user_comparison.csv",
+            mime="text/csv",
+        )
     else:
         render_chart(st.container(), "6. District activity and user adoption", None)
 else:
@@ -509,6 +552,13 @@ if country_brand_periods:
     fig8.update_yaxes(autorange="reversed", title="State / union territory")
     render_chart(st.container(), f"8. Device brand usage by state · {brand_label}", set_chart_style(fig8, height=780))
     st.caption("This nationwide view uses `aggregated_user.csv` brand counts and shares. Transaction rows do not include a device-brand field, so the source supports state-level brand usage comparison rather than matching a brand to an individual transaction.")
+    brand_export = brand_rows[["states", "year", "quarter", "brand", "user_counts", "percentage"]].sort_values(["states", "user_counts"], ascending=[True, False])
+    st.download_button(
+        "Download nationwide brand summary (CSV)",
+        data=brand_export.to_csv(index=False).encode("utf-8-sig"),
+        file_name=f"device_brand_usage_{brand_label.replace(' ', '_')}.csv",
+        mime="text/csv",
+    )
 else:
     render_chart(st.container(), "8. Device brand usage by state", None, "No device brand records match these filters.")
 
